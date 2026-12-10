@@ -1,0 +1,51 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.mt.plugin)
+}
+
+tasks.configureEach { task ->
+    if (task.name.contains("lint")) {
+        task.enabled = false
+    }
+}
+
+def javaVersion = JavaVersion.VERSION_17
+
+android {
+    namespace = 'bin.mt.plugin.pusher'
+    compileSdk = 36
+
+    defaultConfig {
+        //noinspection ExpiredTargetSdkVersion
+        targetSdk = 28
+        minSdk = 21
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        coreLibraryDesugaringEnabled = true
+        sourceCompatibility javaVersion
+        targetCompatibility javaVersion
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring libs.desugar.jdk.libs
+}
+
+mtPlugin {
+    pushTarget = "auto"
+    pluginID = "com.shingnow.pvz2editor"
+    versionCode = 1
+    versionName = "v1.0.0"
+    name = "{plugin_name}"
+    description = "{plugin_description}"
+    mainPreference = "com.shingnow.pvz2editor.Pvz2EditorPreference"
+    interfaces = []
+}

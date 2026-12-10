@@ -1,0 +1,41 @@
+name: Build MT Plugin (.mtp)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-mtp:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 36 SDK & Accept Licenses
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+      - name: Grant gradlew execute permission
+        run: chmod +x gradlew
+
+      - name: Build .mtp plugin package
+        run: ./gradlew :pvz2-editor-helper:packageReleaseMtp --no-daemon
+
+      - name: Upload .mtp artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pvz2-editor-helper-mtp
+          path: pvz2-editor-helper/build/outputs/mt-plugin/*.mtp
+          if-no-files-found: error
