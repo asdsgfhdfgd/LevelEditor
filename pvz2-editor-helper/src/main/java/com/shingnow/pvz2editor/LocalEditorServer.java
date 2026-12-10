@@ -14,6 +14,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
 
 import bin.mt.plugin.api.PluginContext;
@@ -121,6 +122,16 @@ public final class LocalEditorServer {
                 return;
             }
 
+            if ("GET".equalsIgnoreCase(req.method) && "/api/list".equals(path)) {
+                handleListFiles(req, out);
+                return;
+            }
+
+            if ("GET".equalsIgnoreCase(req.method) && "/api/read".equals(path)) {
+                handleReadFile(req, out);
+                return;
+            }
+
             if ("POST".equalsIgnoreCase(req.method) && "/api/save".equals(path)) {
                 handleSaveFile(req, out);
                 return;
@@ -176,6 +187,93 @@ public final class LocalEditorServer {
         }
         writeJson(out, 200, "OK",
                 "{\"ok\":true,\"path\":\"" + escapeJson(target.getAbsolutePath()) + "\"}");
+    }
+
+    private static void handleListFiles(HttpRequest req, OutputStream out) throws IOException {
+        String exportDirPath = getConfiguredExportDir();
+        String reqDir = extractQueryParam(req.query, "dir");
+        File dirFile = (reqDir != null && !reqDir.trim().isEmpty()) ? new File(reqDir.trim()) : null;
+        if (dirFile == null || !dirFile.isDirectory()) {
+            File exp = new File(exportDirPath);
+            if (exp.isDirectory()) {
+                dirFile = exp;
+            } else {
+                File dl = new File("/storage/emulated/0/Download");
+                dirFile = dl.isDirectory() ? dl : new File("/storage/emulated/0");
+            }
+        }
+        if (!dirFile.isDirectory()) {
+            writeJson(out, 404, "Not Found",
+                    "{\"ok\":false,\"error\":\"Directory not found: " + escapeJson(dirFile.getAbsolutePath()) + "\"}");
+            return;
+        }
+
+        File[] rawList = dirFile.listFiles();
+        StringBuilder entriesJson = new StringBuilder("[");
+        if (rawList != null) {
+            Arrays.sort(rawList, (a, b) -> {
+                if (a.isDirectory() != b.isDirectory()) {
+                    return a.isDirectory() ? -1 : 1;
+                }
+                return a.getName().compareToIgnoreCase(b.getName());
+            });
+            boolean first = true;
+            for (File f : rawList) {
+                boolean isDir = f.isDirectory();
+                if (!isDir) {
+                    String lower = f.getName().toLowerCase(Locale.ROOT);
+                    if (!lower.endsWith(".json") && !lower.endsWith(".rton")) {
+                        continue;
+                    }
+                }
+                if (!f.canRead()) {
+                    continue;
+                }
+                if (!first) entriesJson.append(',');
+                first = false;
+                entriesJson.append("{\"name\":\"").append(escapeJson(f.getName()))
+                        .append("\",\"path\":\"").append(escapeJson(f.getAbsolutePath()))
+                        .append("\",\"isDir\":").append(isDir)
+                        .append(",\"size\":").append(isDir ? 0L : f.length())
+                        .append('}');
+            }
+        }
+        entriesJson.append(']');
+
+        String parent = dirFile.getParent();
+        String json = "{\"ok\":true,\"dir\":\"" + escapeJson(dirFile.getAbsolutePath())
+                + "\",\"parent\":\"" + escapeJson(parent == null ? "" : parent)
+                + "\",\"exportDir\":\"" + escapeJson(exportDirPath)
+                + "\",\"entries\":" + entriesJson + "}";
+        writeJson(out, 200, "OK", json);
+    }
+
+    private static void handleReadFile(HttpRequest req, OutputStream out) throws IOException {
+        String filePath = extractQueryParam(req.query, "path");
+        if (filePath == null || filePath.trim().isEmpty()) {
+            writeJson(out, 400, "Bad Request", "{\"ok\":false,\"error\":\"Missing path\"}");
+            return;
+        }
+        File file = new File(filePath.trim());
+        if (!file.isFile() || !file.canRead()) {
+            writeJson(out, 404, "Not Found",
+                    "{\"ok\":false,\"error\":\"File not found: " + escapeJson(file.getAbsolutePath()) + "\"}");
+            return;
+        }
+        long len = file.length();
+        if (len > MAX_BODY_BYTES) {
+            writeJson(out, 413, "Payload Too Large", "{\"ok\":false,\"error\":\"File exceeds 64MB limit\"}");
+            return;
+        }
+        writeHeaders(out, 200, "OK", "application/octet-stream", len);
+        try (InputStream fis = new FileInputStream(file)) {
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = fis.read(buf)) != -1) {
+                out.write(buf, 0, n);
+            }
+        }
+        out.flush();
     }
 
     private static String getConfiguredHtmlPath() {
