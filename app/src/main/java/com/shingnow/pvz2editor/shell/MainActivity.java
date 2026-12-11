@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,7 +14,12 @@ import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -92,6 +98,11 @@ public class MainActivity extends Activity {
         ws.setBuiltInZoomControls(true);
         ws.setDisplayZoomControls(false);
         ws.setSupportZoom(true);
+        String ua = ws.getUserAgentString();
+        if (ua == null || !ua.contains("ShingForge")) {
+            ws.setUserAgentString((ua == null ? "" : ua) + " ShingForge");
+        }
+        wv.addJavascriptInterface(new ShingForgeBridge(), "ShingForgeNative");
         CookieManager.getInstance().setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
@@ -344,6 +355,54 @@ public class MainActivity extends Activity {
         } else {
             lastBackPressMs = now;
             Toast.makeText(this, "再按一次退出编辑器", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private final class ShingForgeBridge {
+        @JavascriptInterface
+        public void setSystemBars(final boolean isDark, final String colorHex) {
+            runOnUiThread(() -> {
+                try {
+                    Window window = getWindow();
+                    if (window == null) return;
+                    String fallback = isDark ? "#111b15" : "#f4f6f4";
+                    int color;
+                    try {
+                        color = Color.parseColor(colorHex != null && !colorHex.trim().isEmpty() ? colorHex.trim() : fallback);
+                    } catch (IllegalArgumentException ignored) {
+                        color = Color.parseColor(fallback);
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+                        window.setStatusBarColor(color);
+                        window.setNavigationBarColor(color);
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        WindowInsetsController ic = window.getInsetsController();
+                        if (ic != null) {
+                            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                            ic.setSystemBarsAppearance(isDark ? 0 : mask, mask);
+                        }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        View decor = window.getDecorView();
+                        int flags = decor.getSystemUiVisibility();
+                        if (isDark) {
+                            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            }
+                        } else {
+                            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            }
+                        }
+                        decor.setSystemUiVisibility(flags);
+                    }
+                } catch (Exception ignored) {
+                }
+            });
         }
     }
 }
