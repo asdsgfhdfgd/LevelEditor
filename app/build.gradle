@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+}
+
+def javaVersion = JavaVersion.VERSION_17
+
+android {
+    namespace = 'com.shingnow.pvz2editor.shell'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.shingnow.pvz2editor.shell'
+        minSdk = 21
+        //noinspection ExpiredTargetSdkVersion
+        targetSdk = 34
+        versionCode = 1
+        versionName = '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility javaVersion
+        targetCompatibility javaVersion
+    }
+}
+
+dependencies {
+}

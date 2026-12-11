@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Pvz2Shell" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">#111b15</item>
+        <item name="android:statusBarColor">#111b15</item>
+        <item name="android:navigationBarColor">#111b15</item>
+    </style>
+</resources>

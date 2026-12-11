@@ -1,0 +1,1 @@
+-keep class com.shingnow.pvz2editor.shell.** { *; }
